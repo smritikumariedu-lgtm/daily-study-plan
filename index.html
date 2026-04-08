@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>StudyTrack – Login</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+    * { font-family: 'Inter', sans-serif; }
+
+    body { background: #0f0c29; overflow: hidden; }
+
+    /* Animated mesh background */
+    .mesh-bg {
+      position: fixed; inset: 0; z-index: 0;
+      background: linear-gradient(135deg, #0f0c29 0%, #302b63 50%, #24243e 100%);
+    }
+    .orb {
+      position: absolute; border-radius: 50%; filter: blur(80px); opacity: 0.5;
+      animation: orbFloat 8s ease-in-out infinite;
+    }
+    .orb1 { width: 500px; height: 500px; background: radial-gradient(circle, #7c3aed, transparent); top: -100px; left: -100px; animation-delay: 0s; }
+    .orb2 { width: 400px; height: 400px; background: radial-gradient(circle, #4f46e5, transparent); bottom: -80px; right: -80px; animation-delay: -3s; }
+    .orb3 { width: 300px; height: 300px; background: radial-gradient(circle, #ec4899, transparent); top: 40%; left: 60%; animation-delay: -5s; }
+    @keyframes orbFloat {
+      0%,100% { transform: translate(0,0) scale(1); }
+      33% { transform: translate(30px,-30px) scale(1.05); }
+      66% { transform: translate(-20px,20px) scale(0.95); }
+    }
+
+    /* Particles */
+    .particle {
+      position: absolute; width: 3px; height: 3px; background: rgba(255,255,255,0.4);
+      border-radius: 50%; animation: particleDrift linear infinite;
+    }
+    @keyframes particleDrift {
+      0% { transform: translateY(100vh) translateX(0); opacity: 0; }
+      10% { opacity: 1; }
+      90% { opacity: 1; }
+      100% { transform: translateY(-100px) translateX(50px); opacity: 0; }
+    }
+
+    /* Glass card */
+    .glass-card {
+      background: rgba(255,255,255,0.07);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid rgba(255,255,255,0.12);
+      box-shadow: 0 32px 64px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.1);
+    }
+
+    /* Input */
+    .neo-input {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.12);
+      color: white; transition: all 0.3s;
+    }
+    .neo-input::placeholder { color: rgba(255,255,255,0.35); }
+    .neo-input:focus {
+      outline: none;
+      background: rgba(255,255,255,0.1);
+      border-color: rgba(139,92,246,0.8);
+      box-shadow: 0 0 0 3px rgba(139,92,246,0.2);
+    }
+
+    /* Tab */
+    .tab-pill { transition: all 0.3s cubic-bezier(0.4,0,0.2,1); }
+    .tab-active-pill {
+      background: linear-gradient(135deg, #7c3aed, #4f46e5);
+      box-shadow: 0 4px 15px rgba(124,58,237,0.5);
+      color: white;
+    }
+    .tab-inactive-pill { color: rgba(255,255,255,0.5); }
+    .tab-inactive-pill:hover { color: rgba(255,255,255,0.8); }
+
+    /* Submit button */
+    .btn-glow {
+      background: linear-gradient(135deg, #7c3aed 0%, #4f46e5 100%);
+      box-shadow: 0 8px 25px rgba(124,58,237,0.5);
+      transition: all 0.3s;
+      position: relative; overflow: hidden;
+    }
+    .btn-glow::before {
+      content: ''; position: absolute; top: 0; left: -100%;
+      width: 100%; height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.15), transparent);
+      transition: left 0.5s;
+    }
+    .btn-glow:hover::before { left: 100%; }
+    .btn-glow:hover { transform: translateY(-2px); box-shadow: 0 12px 35px rgba(124,58,237,0.65); }
+    .btn-glow:active { transform: translateY(0); }
+
+    /* Logo float */
+    .logo-float { animation: logoFloat 4s ease-in-out infinite; }
+    @keyframes logoFloat {
+      0%,100% { transform: translateY(0) rotate(0deg); }
+      50% { transform: translateY(-10px) rotate(3deg); }
+    }
+
+    /* Shake on error */
+    .shake { animation: shake 0.4s ease; }
+    @keyframes shake {
+      0%,100%{transform:translateX(0)} 20%{transform:translateX(-8px)} 40%{transform:translateX(8px)} 60%{transform:translateX(-5px)} 80%{transform:translateX(5px)}
+    }
+
+    /* Features strip */
+    .feature-chip {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.1);
+      backdrop-filter: blur(8px);
+    }
+
+    /* Grid lines overlay */
+    .grid-overlay {
+      position: fixed; inset: 0; z-index: 0; pointer-events: none;
+      background-image: linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
+                        linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+      background-size: 50px 50px;
+    }
+
+    ::-webkit-scrollbar { display: none; }
+  </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+
+  <!-- Background -->
+  <div class="mesh-bg">
+    <div class="orb orb1"></div>
+    <div class="orb orb2"></div>
+    <div class="orb orb3"></div>
+  </div>
+  <div class="grid-overlay"></div>
+
+  <!-- Particles (JS generated) -->
+  <div id="particles"></div>
+
+  <!-- Main Layout -->
+  <div class="relative z-10 w-full max-w-5xl flex items-center gap-12">
+
+    <!-- Left Side — Branding -->
+    <div class="hidden lg:flex flex-col flex-1 text-white">
+      <div class="logo-float mb-8">
+        <div class="w-20 h-20 rounded-3xl flex items-center justify-center mb-6"
+          style="background:linear-gradient(135deg,#7c3aed,#4f46e5);box-shadow:0 20px 40px rgba(124,58,237,0.4)">
+          <i class="fas fa-graduation-cap text-4xl"></i>
+        </div>
+        <h1 class="text-5xl font-800 leading-tight" style="font-weight:800">
+          Study<span style="background:linear-gradient(135deg,#a78bfa,#818cf8);-webkit-background-clip:text;-webkit-text-fill-color:transparent">Track</span>
+        </h1>
+        <p class="text-white/50 text-lg mt-2">Your smart assignment companion</p>
+      </div>
+
+      <div class="space-y-4 mb-10">
+        <div class="flex items-center gap-3">
+          <div class="w-8 h-8 rounded-lg bg-violet-500/20 flex items-center justify-center shrink-0">
+            <i class="fas fa-check text-violet-400 text-xs"></i>
+          </div>
+          <p class="text-white/70 text-sm">Track all assignments in one place</p>
+        </div>
+        <div class="flex items-center gap-3">
+          <div class="w-8 h-8 rounded-lg bg-indigo-500/20 flex items-center justify-center shrink-0">
+            <i class="fas fa-check text-indigo-400 text-xs"></i>
+          </div>
+          <p class="text-white/70 text-sm">AI-powered progress insights</p>
+        </div>
+        <div class="flex items-center gap-3">
+          <div class="w-8 h-8 rounded-lg bg-pink-500/20 flex items-center justify-center shrink-0">
+            <i class="fas fa-check text-pink-400 text-xs"></i>
+          </div>
+          <p class="text-white/70 text-sm">Smart due date notifications</p>
+        </div>
+        <div class="flex items-center gap-3">
+          <div class="w-8 h-8 rounded-lg bg-emerald-500/20 flex items-center justify-center shrink-0">
+            <i class="fas fa-check text-emerald-400 text-xs"></i>
+          </div>
+          <p class="text-white/70 text-sm">Upload & manage assignment files</p>
+        </div>
+      </div>
+
+      <!-- Stats preview -->
+      <div class="flex gap-4">
+        <div class="feature-chip rounded-2xl px-4 py-3 text-center">
+          <p class="text-2xl font-bold text-white">100%</p>
+          <p class="text-white/40 text-xs mt-0.5">Free</p>
+        </div>
+        <div class="feature-chip rounded-2xl px-4 py-3 text-center">
+          <p class="text-2xl font-bold text-white">∞</p>
+          <p class="text-white/40 text-xs mt-0.5">Assignments</p>
+        </div>
+        <div class="feature-chip rounded-2xl px-4 py-3 text-center">
+          <p class="text-2xl font-bold text-white">AI</p>
+          <p class="text-white/40 text-xs mt-0.5">Powered</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Side — Form Card -->
+    <div class="w-full max-w-md mx-auto lg:mx-0">
+
+      <!-- Mobile logo -->
+      <div class="lg:hidden text-center mb-6">
+        <div class="inline-flex w-14 h-14 rounded-2xl items-center justify-center mb-3"
+          style="background:linear-gradient(135deg,#7c3aed,#4f46e5);box-shadow:0 10px 30px rgba(124,58,237,0.4)">
+          <i class="fas fa-graduation-cap text-white text-xl"></i>
+        </div>
+        <h1 class="text-2xl font-bold text-white">StudyTrack</h1>
+      </div>
+
+      <div class="glass-card rounded-3xl p-8">
+
+        <!-- Tab switcher -->
+        <div class="flex bg-white/5 rounded-2xl p-1 mb-7 border border-white/10">
+          <button id="loginTab" onclick="switchTab('login')" class="tab-pill tab-active-pill flex-1 py-2.5 rounded-xl text-sm font-semibold flex items-center justify-center gap-2">
+            <i class="fas fa-sign-in-alt text-xs"></i> Sign In
+          </button>
+          <button id="registerTab" onclick="switchTab('register')" class="tab-pill tab-inactive-pill flex-1 py-2.5 rounded-xl text-sm font-semibold flex items-center justify-center gap-2">
+            <i class="fas fa-user-plus text-xs"></i> Register
+          </button>
+        </div>
+
+        <!-- Login Form -->
+        <form id="loginForm" onsubmit="handleLogin(event)">
+          <div class="space-y-4">
+            <div>
+              <label class="text-white/60 text-xs font-semibold uppercase tracking-wider block mb-2">Username</label>
+              <div class="relative">
+                <i class="fas fa-user absolute left-4 top-3.5 text-white/30 text-sm"></i>
+                <input type="text" id="loginUser" placeholder="Enter your username"
+                  class="neo-input w-full pl-11 pr-4 py-3 rounded-xl text-sm" required/>
+              </div>
+            </div>
+            <div>
+              <label class="text-white/60 text-xs font-semibold uppercase tracking-wider block mb-2">Password</label>
+              <div class="relative">
+                <i class="fas fa-lock absolute left-4 top-3.5 text-white/30 text-sm"></i>
+                <input type="password" id="loginPass" placeholder="Enter your password"
+                  class="neo-input w-full pl-11 pr-11 py-3 rounded-xl text-sm" required/>
+                <button type="button" onclick="togglePass('loginPass',this)"
+                  class="absolute right-4 top-3.5 text-white/30 hover:text-white/70 transition-colors">
+                  <i class="fas fa-eye text-sm"></i>
+                </button>
+              </div>
+            </div>
+            <div id="loginError" class="hidden flex items-center gap-2 bg-red-500/10 border border-red-500/20 rounded-xl px-3 py-2">
+              <i class="fas fa-exclamation-circle text-red-400 text-xs"></i>
+              <p class="text-red-300 text-xs" id="loginErrorMsg"></p>
+            </div>
+            <button type="submit" class="btn-glow w-full py-3.5 rounded-xl text-white font-bold text-sm mt-2 flex items-center justify-center gap-2">
+              Sign In <i class="fas fa-arrow-right text-xs"></i>
+            </button>
+          </div>
+        </form>
+
+        <!-- Register Form -->
+        <form id="registerForm" onsubmit="handleRegister(event)" class="hidden">
+          <div class="space-y-4">
+            <div>
+              <label class="text-white/60 text-xs font-semibold uppercase tracking-wider block mb-2">Full Name</label>
+              <div class="relative">
+                <i class="fas fa-id-card absolute left-4 top-3.5 text-white/30 text-sm"></i>
+                <input type="text" id="regName" placeholder="Your full name"
+                  class="neo-input w-full pl-11 pr-4 py-3 rounded-xl text-sm" required/>
+              </div>
+            </div>
+            <div>
+              <label class="text-white/60 text-xs font-semibold uppercase tracking-wider block mb-2">Username</label>
+              <div class="relative">
+                <i class="fas fa-at absolute left-4 top-3.5 text-white/30 text-sm"></i>
+                <input type="text" id="regUser" placeholder="Choose a username"
+                  class="neo-input w-full pl-11 pr-4 py-3 rounded-xl text-sm" required/>
+              </div>
+            </div>
+            <div>
+              <label class="text-white/60 text-xs font-semibold uppercase tracking-wider block mb-2">Password</label>
+              <div class="relative">
+                <i class="fas fa-lock absolute left-4 top-3.5 text-white/30 text-sm"></i>
+                <input type="password" id="regPass" placeholder="Create a strong password"
+                  class="neo-input w-full pl-11 pr-11 py-3 rounded-xl text-sm" required/>
+                <button type="button" onclick="togglePass('regPass',this)"
+                  class="absolute right-4 top-3.5 text-white/30 hover:text-white/70 transition-colors">
+                  <i class="fas fa-eye text-sm"></i>
+                </button>
+              </div>
+            </div>
+            <div id="regError" class="hidden flex items-center gap-2 bg-red-500/10 border border-red-500/20 rounded-xl px-3 py-2">
+              <i class="fas fa-exclamation-circle text-red-400 text-xs"></i>
+              <p class="text-red-300 text-xs" id="regErrorMsg"></p>
+            </div>
+            <div id="regSuccess" class="hidden flex items-center gap-2 bg-emerald-500/10 border border-emerald-500/20 rounded-xl px-3 py-2">
+              <i class="fas fa-check-circle text-emerald-400 text-xs"></i>
+              <p class="text-emerald-300 text-xs">Account created! Redirecting to login...</p>
+            </div>
+            <button type="submit" class="btn-glow w-full py-3.5 rounded-xl text-white font-bold text-sm mt-2 flex items-center justify-center gap-2">
+              Create Account <i class="fas fa-arrow-right text-xs"></i>
+            </button>
+          </div>
+        </form>
+
+        <!-- Divider -->
+        <div class="flex items-center gap-3 my-6">
+          <div class="flex-1 h-px bg-white/10"></div>
+          <span class="text-white/25 text-xs">StudyTrack</span>
+          <div class="flex-1 h-px bg-white/10"></div>
+        </div>
+
+        <p class="text-center text-white/25 text-xs">© 2025 Smiriti Kumari · All rights reserved</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Particles
+    const container = document.getElementById('particles');
+    for (let i = 0; i < 25; i++) {
+      const p = document.createElement('div');
+      p.className = 'particle';
+      p.style.cssText = `left:${Math.random()*100}%;width:${Math.random()*3+1}px;height:${Math.random()*3+1}px;animation-duration:${Math.random()*15+8}s;animation-delay:${Math.random()*10}s;opacity:${Math.random()*0.4+0.1}`;
+      container.appendChild(p);
+    }
+
+    function switchTab(tab) {
+      const isLogin = tab === 'login';
+      document.getElementById('loginForm').classList.toggle('hidden', !isLogin);
+      document.getElementById('registerForm').classList.toggle('hidden', isLogin);
+      document.getElementById('loginTab').className = `tab-pill ${isLogin ? 'tab-active-pill' : 'tab-inactive-pill'} flex-1 py-2.5 rounded-xl text-sm font-semibold flex items-center justify-center gap-2`;
+      document.getElementById('registerTab').className = `tab-pill ${!isLogin ? 'tab-active-pill' : 'tab-inactive-pill'} flex-1 py-2.5 rounded-xl text-sm font-semibold flex items-center justify-center gap-2`;
+    }
+
+    function togglePass(id, btn) {
+      const input = document.getElementById(id);
+      const isText = input.type === 'text';
+      input.type = isText ? 'password' : 'text';
+      btn.innerHTML = `<i class="fas fa-eye${isText ? '' : '-slash'} text-sm"></i>`;
+    }
+
+    function handleLogin(e) {
+      e.preventDefault();
+      const username = document.getElementById('loginUser').value.trim();
+      const password = document.getElementById('loginPass').value;
+      const users = JSON.parse(localStorage.getItem('st_users') || '{}');
+      const errBox = document.getElementById('loginError');
+      const errMsg = document.getElementById('loginErrorMsg');
+
+      if (!users[username] || users[username].password !== btoa(password)) {
+        errMsg.textContent = 'Invalid username or password.';
+        errBox.classList.remove('hidden');
+        document.getElementById('loginForm').classList.add('shake');
+        setTimeout(() => document.getElementById('loginForm').classList.remove('shake'), 400);
+        return;
+      }
+      errBox.classList.add('hidden');
+      localStorage.setItem('st_session', JSON.stringify({ username, name: users[username].name }));
+      window.location.replace('dashboard.html');
+    }
+
+    function handleRegister(e) {
+      e.preventDefault();
+      const name = document.getElementById('regName').value.trim();
+      const username = document.getElementById('regUser').value.trim();
+      const password = document.getElementById('regPass').value;
+      const users = JSON.parse(localStorage.getItem('st_users') || '{}');
+      const errBox = document.getElementById('regError');
+      const errMsg = document.getElementById('regErrorMsg');
+      const sucBox = document.getElementById('regSuccess');
+
+      if (users[username]) {
+        errMsg.textContent = 'Username already taken. Try another.';
+        errBox.classList.remove('hidden');
+        sucBox.classList.add('hidden');
+        return;
+      }
+      users[username] = { name, password: btoa(password) };
+      localStorage.setItem('st_users', JSON.stringify(users));
+      errBox.classList.add('hidden');
+      sucBox.classList.remove('hidden');
+      setTimeout(() => switchTab('login'), 1500);
+    }
+
+    (function() {
+      try {
+        const s = localStorage.getItem('st_session');
+        if (s && JSON.parse(s)) window.location.replace('dashboard.html');
+      } catch(e) { localStorage.removeItem('st_session'); }
+    })();
+  </script>
+</body>
+</html>

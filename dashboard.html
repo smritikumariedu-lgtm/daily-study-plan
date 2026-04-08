@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>StudyTrack – Dashboard</title>
+  <!-- Auth Guard: runs before page renders -->
+  <script>
+    (function() {
+      if (!localStorage.getItem('st_session')) {
+        window.location.replace('index.html');
+      }
+    })();
+  </script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+  <style>
+    .sidebar { background: linear-gradient(180deg, #667eea 0%, #764ba2 100%); }
+    .card-hover { transition: transform 0.2s, box-shadow 0.2s; }
+    .card-hover:hover { transform: translateY(-3px); box-shadow: 0 12px 30px rgba(0,0,0,0.12); }
+    .priority-high { border-left: 4px solid #ef4444; }
+    .priority-medium { border-left: 4px solid #f59e0b; }
+    .priority-low { border-left: 4px solid #10b981; }
+    .modal-overlay { background: rgba(0,0,0,0.5); backdrop-filter: blur(4px); }
+    .status-done { opacity: 0.65; }
+    .status-done .task-title { text-decoration: line-through; }
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #c4b5fd; border-radius: 10px; }
+    .toast { animation: slideIn 0.3s ease, fadeOut 0.4s ease 2.6s forwards; }
+    @keyframes slideIn { from { transform: translateX(100%); opacity:0; } to { transform: translateX(0); opacity:1; } }
+    @keyframes fadeOut { to { opacity: 0; transform: translateX(100%); } }
+    .nav-link { transition: all 0.2s; }
+    .nav-link:hover, .nav-link.active { background: rgba(255,255,255,0.2); }
+    .progress-bar { transition: width 0.8s cubic-bezier(0.4,0,0.2,1); }
+    .notif-drawer { transition: transform 0.3s ease, opacity 0.3s ease; }
+    .notif-drawer.open { transform: translateX(0); opacity: 1; }
+    .notif-drawer.closed { transform: translateX(100%); opacity: 0; }
+    .ai-panel { background: linear-gradient(135deg, #f0f4ff 0%, #faf5ff 100%); }
+    .bell-ring { animation: ring 0.5s ease; }
+    @keyframes ring { 0%,100%{transform:rotate(0)} 25%{transform:rotate(15deg)} 75%{transform:rotate(-15deg)} }
+    .notif-item { animation: slideDown 0.3s ease; }
+    @keyframes slideDown { from{transform:translateY(-10px);opacity:0} to{transform:translateY(0);opacity:1} }
+    .subject-bar { transition: width 1s cubic-bezier(0.4,0,0.2,1); }
+  </style>
+</head>
+<body class="bg-slate-100 min-h-screen font-sans">
+
+<!-- Notification Drawer -->
+<div id="notifDrawer" class="notif-drawer closed fixed top-0 right-0 h-full w-80 bg-white shadow-2xl z-50 flex flex-col">
+  <div class="p-5 border-b border-gray-100 flex items-center justify-between" style="background:linear-gradient(135deg,#667eea,#764ba2)">
+    <div>
+      <h3 class="text-white font-bold text-base"><i class="fas fa-bell mr-2"></i>Notifications</h3>
+      <p class="text-white text-opacity-70 text-xs mt-0.5" id="notifSubtitle"></p>
+    </div>
+    <button onclick="closeNotifDrawer()" class="w-8 h-8 bg-white bg-opacity-20 rounded-full flex items-center justify-center text-white hover:bg-opacity-30 transition-all">
+      <i class="fas fa-times text-sm"></i>
+    </button>
+  </div>
+  <div id="notifList" class="flex-1 overflow-y-auto p-4 space-y-3"></div>
+  <div class="p-4 border-t border-gray-100">
+    <button onclick="closeNotifDrawer()" class="w-full py-2.5 bg-gradient-to-r from-purple-500 to-indigo-500 text-white rounded-xl text-sm font-semibold hover:opacity-90 transition-all">Close</button>
+  </div>
+</div>
+<div id="notifOverlay" onclick="closeNotifDrawer()" class="fixed inset-0 bg-black bg-opacity-30 z-40 hidden backdrop-blur-sm"></div>
+
+<!-- Toast -->
+<div id="toast" class="fixed top-5 right-5 z-50 hidden">
+  <div id="toastMsg" class="toast px-5 py-3 rounded-xl text-white text-sm font-medium shadow-xl flex items-center gap-2"></div>
+</div>
+
+<!-- Delete Confirm Modal -->
+<div id="deleteModal" class="fixed inset-0 z-40 hidden modal-overlay flex items-center justify-center p-4">
+  <div class="bg-white rounded-2xl p-7 max-w-sm w-full shadow-2xl text-center">
+    <div class="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
+      <i class="fas fa-trash-alt text-red-500 text-2xl"></i>
+    </div>
+    <h3 class="text-lg font-bold text-gray-800 mb-2">Delete Assignment?</h3>
+    <p class="text-gray-500 text-sm mb-6">This action cannot be undone.</p>
+    <div class="flex gap-3">
+      <button onclick="closeDeleteModal()" class="flex-1 py-2.5 border border-gray-200 rounded-xl text-gray-600 font-medium hover:bg-gray-50 transition-all">Cancel</button>
+      <button onclick="confirmDelete()" class="flex-1 py-2.5 bg-red-500 text-white rounded-xl font-medium hover:bg-red-600 transition-all">Delete</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add/Edit Modal -->
+<div id="formModal" class="fixed inset-0 z-40 hidden modal-overlay flex items-center justify-center p-4">
+  <div class="bg-white rounded-2xl w-full max-w-lg shadow-2xl max-h-[90vh] overflow-y-auto">
+    <div class="p-6 border-b border-gray-100 flex items-center justify-between sticky top-0 bg-white rounded-t-2xl">
+      <h3 id="modalTitle" class="text-lg font-bold text-gray-800"></h3>
+      <button onclick="closeFormModal()" class="w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-100 text-gray-400 hover:text-gray-600 transition-all">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+    <form id="assignmentForm" onsubmit="saveAssignment(event)" class="p-6 space-y-4">
+      <input type="hidden" id="editId"/>
+      <div>
+        <label class="text-sm font-semibold text-gray-700 block mb-1">Title <span class="text-red-400">*</span></label>
+        <input type="text" id="fTitle" placeholder="e.g. Math Chapter 5 Notes" class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-purple-400 focus:ring-2 focus:ring-purple-100" required/>
+      </div>
+      <div class="grid grid-cols-2 gap-4">
+        <div>
+          <label class="text-sm font-semibold text-gray-700 block mb-1">Subject <span class="text-red-400">*</span></label>
+          <input type="text" id="fSubject" placeholder="e.g. Mathematics" class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-purple-400 focus:ring-2 focus:ring-purple-100" required/>
+        </div>
+        <div>
+          <label class="text-sm font-semibold text-gray-700 block mb-1">Due Date <span class="text-red-400">*</span></label>
+          <input type="date" id="fDue" class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-purple-400 focus:ring-2 focus:ring-purple-100" required/>
+        </div>
+      </div>
+      <div>
+        <label class="text-sm font-semibold text-gray-700 block mb-1">Priority</label>
+        <div class="flex gap-3">
+          <label class="flex-1 cursor-pointer">
+            <input type="radio" name="priority" value="High" class="peer hidden"/>
+            <div class="peer-checked:bg-red-500 peer-checked:text-white peer-checked:border-red-500 border-2 border-gray-200 rounded-xl py-2 text-center text-sm font-medium text-gray-500 transition-all hover:border-red-300">🔴 High</div>
+          </label>
+          <label class="flex-1 cursor-pointer">
+            <input type="radio" name="priority" value="Medium" class="peer hidden" checked/>
+            <div class="peer-checked:bg-amber-400 peer-checked:text-white peer-checked:border-amber-400 border-2 border-gray-200 rounded-xl py-2 text-center text-sm font-medium text-gray-500 transition-all hover:border-amber-300">🟡 Medium</div>
+          </label>
+          <label class="flex-1 cursor-pointer">
+            <input type="radio" name="priority" value="Low" class="peer hidden"/>
+            <div class="peer-checked:bg-emerald-500 peer-checked:text-white peer-checked:border-emerald-500 border-2 border-gray-200 rounded-xl py-2 text-center text-sm font-medium text-gray-500 transition-all hover:border-emerald-300">🟢 Low</div>
+          </label>
+        </div>
+      </div>
+      <div>
+        <label class="text-sm font-semibold text-gray-700 block mb-1">Description</label>
+        <textarea id="fDesc" rows="3" placeholder="Add notes or details..." class="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-purple-400 focus:ring-2 focus:ring-purple-100 resize-none"></textarea>
+      </div>
+
+      <!-- File Upload -->
+      <div>
+        <label class="text-sm font-semibold text-gray-700 block mb-1"><i class="fas fa-paperclip mr-1 text-purple-400"></i> Attach File <span class="text-gray-400 font-normal">(PDF, Image, Doc — max 5MB)</span></label>
+        <div id="dropZone" onclick="document.getElementById('fFile').click()" ondragover="dragOver(event)" ondragleave="dragLeave(event)" ondrop="dropFile(event)"
+          class="border-2 border-dashed border-gray-200 rounded-xl p-4 text-center cursor-pointer hover:border-purple-400 hover:bg-purple-50 transition-all">
+          <i class="fas fa-cloud-upload-alt text-2xl text-gray-300 mb-1"></i>
+          <p class="text-xs text-gray-400">Click or drag & drop file here</p>
+          <input type="file" id="fFile" class="hidden" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.gif,.txt,.ppt,.pptx,.xls,.xlsx" onchange="handleFileSelect(this)"/>
+        </div>
+        <!-- File Preview -->
+        <div id="filePreview" class="hidden mt-2 flex items-center gap-3 bg-purple-50 border border-purple-100 rounded-xl px-3 py-2.5">
+          <div id="fileIcon" class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"></div>
+          <div class="flex-1 min-w-0">
+            <p id="fileName" class="text-xs font-semibold text-gray-700 truncate"></p>
+            <p id="fileSize" class="text-xs text-gray-400"></p>
+          </div>
+          <button type="button" onclick="clearFile()" class="w-6 h-6 flex items-center justify-center rounded-full bg-red-100 text-red-400 hover:bg-red-200 transition-all shrink-0">
+            <i class="fas fa-times text-xs"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="flex gap-3 pt-2">
+        <button type="button" onclick="closeFormModal()" class="flex-1 py-2.5 border border-gray-200 rounded-xl text-gray-600 font-medium hover:bg-gray-50 transition-all">Cancel</button>
+        <button type="submit" class="flex-1 py-2.5 bg-gradient-to-r from-purple-500 to-indigo-500 text-white rounded-xl font-medium hover:opacity-90 transition-all shadow-md">
+          <i class="fas fa-save mr-1"></i> Save
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="flex min-h-screen">
+
+  <!-- Sidebar -->
+  <aside class="sidebar w-64 min-h-screen fixed left-0 top-0 z-30 flex flex-col shadow-xl hidden md:flex">
+    <div class="p-6 border-b border-white border-opacity-20">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 bg-white bg-opacity-20 rounded-xl flex items-center justify-center">
+          <i class="fas fa-book-open text-white"></i>
+        </div>
+        <div>
+          <h1 class="text-white font-bold text-lg leading-tight">StudyTrack</h1>
+          <p class="text-white text-opacity-60 text-xs">Assignment Manager</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="p-4 border-b border-white border-opacity-20">
+      <div class="flex items-center gap-3 bg-white bg-opacity-10 rounded-xl p-3">
+        <div class="w-9 h-9 bg-white bg-opacity-20 rounded-full flex items-center justify-center">
+          <i class="fas fa-user-graduate text-white text-sm"></i>
+        </div>
+        <div>
+          <p id="sidebarName" class="text-white font-semibold text-sm"></p>
+          <p id="sidebarUser" class="text-white text-opacity-60 text-xs"></p>
+        </div>
+      </div>
+    </div>
+
+    <nav class="flex-1 p-4 space-y-1">
+      <a href="#" onclick="setFilter('all')" id="nav-all" class="nav-link active flex items-center gap-3 px-4 py-2.5 rounded-xl text-white text-sm font-medium">
+        <i class="fas fa-th-large w-4"></i> All Assignments
+        <span id="badge-all" class="ml-auto bg-white bg-opacity-20 text-white text-xs px-2 py-0.5 rounded-full"></span>
+      </a>
+      <a href="#" onclick="setFilter('Pending')" id="nav-Pending" class="nav-link flex items-center gap-3 px-4 py-2.5 rounded-xl text-white text-opacity-80 text-sm font-medium">
+        <i class="fas fa-clock w-4"></i> Pending
+        <span id="badge-Pending" class="ml-auto bg-white bg-opacity-20 text-white text-xs px-2 py-0.5 rounded-full"></span>
+      </a>
+      <a href="#" onclick="setFilter('Done')" id="nav-Done" class="nav-link flex items-center gap-3 px-4 py-2.5 rounded-xl text-white text-opacity-80 text-sm font-medium">
+        <i class="fas fa-check-circle w-4"></i> Completed
+        <span id="badge-Done" class="ml-auto bg-white bg-opacity-20 text-white text-xs px-2 py-0.5 rounded-full"></span>
+      </a>
+      <div class="pt-3 pb-1">
+        <p class="text-white text-opacity-40 text-xs uppercase tracking-wider px-4 mb-2">Priority</p>
+      </div>
+      <a href="#" onclick="setFilter('High')" id="nav-High" class="nav-link flex items-center gap-3 px-4 py-2.5 rounded-xl text-white text-opacity-80 text-sm font-medium">
+        <i class="fas fa-fire w-4 text-red-300"></i> High Priority
+      </a>
+      <a href="#" onclick="setFilter('Medium')" id="nav-Medium" class="nav-link flex items-center gap-3 px-4 py-2.5 rounded-xl text-white text-opacity-80 text-sm font-medium">
+        <i class="fas fa-minus-circle w-4 text-yellow-300"></i> Medium Priority
+      </a>
+      <a href="#" onclick="setFilter('Low')" id="nav-Low" class="nav-link flex items-center gap-3 px-4 py-2.5 rounded-xl text-white text-opacity-80 text-sm font-medium">
+        <i class="fas fa-leaf w-4 text-green-300"></i> Low Priority
+      </a>
+    </nav>
+
+    <div class="p-4">
+      <button onclick="logout()" class="w-full flex items-center justify-center gap-2 bg-white bg-opacity-10 hover:bg-opacity-20 text-white py-2.5 rounded-xl text-sm font-medium transition-all">
+        <i class="fas fa-sign-out-alt"></i> Logout
+      </button>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="flex-1 md:ml-64 flex flex-col min-h-screen">
+
+    <!-- Top Bar -->
+    <header class="bg-white shadow-sm sticky top-0 z-20 px-6 py-4 flex items-center justify-between">
+      <div>
+        <h2 id="pageTitle" class="text-xl font-bold text-gray-800">All Assignments</h2>
+        <p class="text-gray-400 text-xs mt-0.5" id="dateDisplay"></p>
+      </div>
+      <div class="flex items-center gap-3">
+        <div class="relative hidden sm:block">
+          <i class="fas fa-search absolute left-3 top-2.5 text-gray-400 text-sm"></i>
+          <input type="text" id="searchInput" oninput="renderCards()" placeholder="Search title or subject..." class="pl-9 pr-4 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-purple-400 focus:ring-2 focus:ring-purple-100 w-56"/>
+        </div>
+        <!-- Notification Bell -->
+        <button onclick="openNotifDrawer()" class="relative w-10 h-10 flex items-center justify-center bg-white border border-gray-200 rounded-xl hover:bg-gray-50 transition-all shadow-sm" id="bellBtn">
+          <i class="fas fa-bell text-gray-500" id="bellIcon"></i>
+          <span id="notifBadge" class="hidden absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white text-xs font-bold rounded-full flex items-center justify-center"></span>
+        </button>
+        <button onclick="openAddModal()" class="flex items-center gap-2 bg-gradient-to-r from-purple-500 to-indigo-500 text-white px-4 py-2 rounded-xl text-sm font-semibold hover:opacity-90 transition-all shadow-md">
+          <i class="fas fa-plus"></i> <span class="hidden sm:inline">Add New</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Stats Bar -->
+    <div class="px-6 pt-6 grid grid-cols-2 sm:grid-cols-4 gap-4">
+      <div class="bg-white rounded-2xl p-4 shadow-sm flex items-center gap-3 card-hover">
+        <div class="w-11 h-11 bg-purple-100 rounded-xl flex items-center justify-center">
+          <i class="fas fa-layer-group text-purple-500"></i>
+        </div>
+        <div>
+          <p class="text-2xl font-bold text-gray-800" id="statTotal">0</p>
+          <p class="text-xs text-gray-400">Total</p>
+        </div>
+      </div>
+      <div class="bg-white rounded-2xl p-4 shadow-sm flex items-center gap-3 card-hover">
+        <div class="w-11 h-11 bg-amber-100 rounded-xl flex items-center justify-center">
+          <i class="fas fa-clock text-amber-500"></i>
+        </div>
+        <div>
+          <p class="text-2xl font-bold text-gray-800" id="statPending">0</p>
+          <p class="text-xs text-gray-400">Pending</p>
+        </div>
+      </div>
+      <div class="bg-white rounded-2xl p-4 shadow-sm flex items-center gap-3 card-hover">
+        <div class="w-11 h-11 bg-emerald-100 rounded-xl flex items-center justify-center">
+          <i class="fas fa-check-circle text-emerald-500"></i>
+        </div>
+        <div>
+          <p class="text-2xl font-bold text-gray-800" id="statDone">0</p>
+          <p class="text-xs text-gray-400">Completed</p>
+        </div>
+      </div>
+      <div class="bg-white rounded-2xl p-4 shadow-sm flex items-center gap-3 card-hover">
+        <div class="w-11 h-11 bg-red-100 rounded-xl flex items-center justify-center">
+          <i class="fas fa-fire text-red-500"></i>
+        </div>
+        <div>
+          <p class="text-2xl font-bold text-gray-800" id="statHigh">0</p>
+          <p class="text-xs text-gray-400">High Priority</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Mobile Search -->
+    <div class="px-6 pt-4 sm:hidden">
+      <div class="relative">
+        <i class="fas fa-search absolute left-3 top-2.5 text-gray-400 text-sm"></i>
+        <input type="text" id="searchInputMobile" oninput="syncSearch(this)" placeholder="Search..." class="pl-9 pr-4 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-purple-400 w-full"/>
+      </div>
+    </div>
+
+    <!-- AI Progress Tracker -->
+    <div id="aiPanel" class="mx-6 mt-5 ai-panel rounded-2xl p-5 border border-purple-100 shadow-sm">
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 bg-gradient-to-br from-purple-500 to-indigo-500 rounded-lg flex items-center justify-center">
+            <i class="fas fa-robot text-white text-sm"></i>
+          </div>
+          <div>
+            <h3 class="text-gray-800 font-bold text-sm">AI Progress Tracker</h3>
+            <p class="text-gray-400 text-xs">Smart analysis of your study progress</p>
+          </div>
+        </div>
+        <button onclick="toggleAiPanel()" id="aiToggleBtn" class="text-xs text-purple-500 font-semibold hover:text-purple-700 transition-all">
+          <i class="fas fa-chevron-up" id="aiChevron"></i>
+        </button>
+      </div>
+
+      <div id="aiContent">
+        <!-- Overall Progress -->
+        <div class="bg-white rounded-xl p-4 mb-4 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-sm font-semibold text-gray-700">Overall Completion</span>
+            <span id="aiPercent" class="text-lg font-bold text-purple-600">0%</span>
+          </div>
+          <div class="w-full bg-gray-100 rounded-full h-3">
+            <div id="aiProgressBar" class="progress-bar h-3 rounded-full bg-gradient-to-r from-purple-500 to-indigo-500" style="width:0%"></div>
+          </div>
+          <p id="aiTip" class="text-xs text-gray-500 mt-2 italic"></p>
+        </div>
+
+        <!-- Subject Breakdown -->
+        <div class="bg-white rounded-xl p-4 mb-4 shadow-sm">
+          <h4 class="text-sm font-bold text-gray-700 mb-3"><i class="fas fa-chart-bar mr-1 text-purple-400"></i> Subject-wise Progress</h4>
+          <div id="subjectBreakdown" class="space-y-2.5"></div>
+          <p id="noSubjects" class="text-xs text-gray-400 text-center py-2 hidden">No assignments yet. Add some to see progress!</p>
+        </div>
+
+        <!-- AI Insights Row -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="bg-white rounded-xl p-3 shadow-sm flex items-center gap-3">
+            <div class="w-9 h-9 bg-orange-100 rounded-lg flex items-center justify-center shrink-0">
+              <i class="fas fa-exclamation-triangle text-orange-500 text-sm"></i>
+            </div>
+            <div>
+              <p class="text-xs text-gray-400">Due Today</p>
+              <p id="aiDueToday" class="text-lg font-bold text-gray-800">0</p>
+            </div>
+          </div>
+          <div class="bg-white rounded-xl p-3 shadow-sm flex items-center gap-3">
+            <div class="w-9 h-9 bg-blue-100 rounded-lg flex items-center justify-center shrink-0">
+              <i class="fas fa-calendar-week text-blue-500 text-sm"></i>
+            </div>
+            <div>
+              <p class="text-xs text-gray-400">Due This Week</p>
+              <p id="aiDueWeek" class="text-lg font-bold text-gray-800">0</p>
+            </div>
+          </div>
+          <div class="bg-white rounded-xl p-3 shadow-sm flex items-center gap-3">
+            <div class="w-9 h-9 bg-red-100 rounded-lg flex items-center justify-center shrink-0">
+              <i class="fas fa-skull-crossbones text-red-500 text-sm"></i>
+            </div>
+            <div>
+              <p class="text-xs text-gray-400">Overdue</p>
+              <p id="aiOverdue" class="text-lg font-bold text-gray-800">0</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Cards Grid -->
+    <div class="p-6 flex-1">
+      <div id="cardsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      <!-- Empty State -->
+      <div id="emptyState" class="hidden flex-col items-center justify-center py-20 text-center">
+        <div class="w-24 h-24 bg-purple-50 rounded-full flex items-center justify-center mx-auto mb-5">
+          <i class="fas fa-clipboard-list text-purple-300 text-4xl"></i>
+        </div>
+        <h3 class="text-gray-600 font-semibold text-lg mb-1">No assignments found</h3>
+        <p class="text-gray-400 text-sm mb-5">Add your first assignment to get started!</p>
+        <button onclick="openAddModal()" class="bg-gradient-to-r from-purple-500 to-indigo-500 text-white px-6 py-2.5 rounded-xl text-sm font-semibold hover:opacity-90 transition-all shadow-md">
+          <i class="fas fa-plus mr-1"></i> Add Assignment
+        </button>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
